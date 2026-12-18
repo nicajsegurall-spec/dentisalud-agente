@@ -1,0 +1,106 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Env } from "../types/env";
+
+export type Canal = "whatsapp" | "instagram";
+export type Rol = "paciente" | "agente" | "equipo";
+export type Etapa = "nuevo" | "calificado" | "turno_ofrecido" | "turno_agendado" | "atendido" | "perdido";
+
+export interface Contacto {
+  id: string;
+  canal: Canal;
+  canal_id: string;
+  nombre: string | null;
+}
+
+/** Acceso a Supabase (Postgres). Solo se usa desde el Worker con la service role. */
+export class Db {
+  private sb: SupabaseClient;
+
+  constructor(env: Env) {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY");
+    this.sb = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  }
+
+  async obtenerContacto(canal: Canal, canalId: string, nombre?: string): Promise<Contacto> {
+    const { data: existente } = await this.sb.from("contactos").select().eq("canal", canal).eq("canal_id", canalId).maybeSingle();
+    if (existente) {
+      if (nombre && !existente.nombre) await this.sb.from("contactos").update({ nombre }).eq("id", existente.id);
+      return existente as Contacto;
+    }
+    const { data, error } = await this.sb
+      .from("contactos")
+      .insert({ canal, canal_id: canalId, nombre, telefono: canal === "whatsapp" ? canalId : null })
+      .select()
+      .single();
+    if (error) throw error;
+    // Todo contacto nuevo nace como prospecto.
+    await this.sb.from("prospectos").insert({ contacto_id: data.id });
+    return data as Contacto;
+  }
+
+  async contactoPorId(id: string): Promise<Contacto | null> {
+    const { data } = await this.sb.from("contactos").select().eq("id", id).maybeSingle();
+    return (data as Contacto) ?? null;
+  }
+
+  /** Guarda un mensaje. Devuelve false si ya estaba (aviso de Meta repetido). */
+  async guardarMensaje(contactoId: string, rol: Rol, texto: string, metaMessageId?: string): Promise<boolean> {
+    const { error } = await this.sb.from("mensajes").insert({ contacto_id: contactoId, rol, texto, meta_message_id: metaMessageId });
+    if (error?.code === "23505") return false;
+    if (error) throw error;
+    return true;
+  }
+
+  async historial(contactoId: string, limite = 20) {
+    const { data, error } = await this.sb
+      .from("mensajes")
+      .select("rol, texto, creado_en")
+      .eq("contacto_id", contactoId)
+      .order("creado_en", { ascending: false })
+      .limit(limite);
+    if (error) throw error;
+    return ((data ?? []) as { rol: Rol; texto: string; creado_en: string }[]).reverse();
+  }
+
+  async botPausado(contactoId: string): Promise<boolean> {
+    const { data } = await this.sb.from("conversaciones_estado").select("bot_pausado_hasta").eq("contacto_id", contactoId).maybeSingle();
+    return !!data?.bot_pausado_hasta && new Date(data.bot_pausado_hasta) > new Date();
+  }
+
+  async pausarBot(contactoId: string, horas: number) {
+    const hasta = new Date(Date.now() + horas * 3_600_000).toISOString();
+    await this.sb.from("conversaciones_estado").upsert({ contacto_id: contactoId, bot_pausado_hasta: hasta });
+  }
+
+  async reanudarBot(contactoId: string) {
+    await this.sb.from("conversaciones_estado").upsert({ contacto_id: contactoId, bot_pausado_hasta: null });
+  }
+
+  async marcarMensajePaciente(contactoId: string) {
+    await this.sb.from("conversaciones_estado").upsert({ contacto_id: contactoId, ultimo_mensaje_paciente: new Date().toISOString() });
+  }
+
+  async actualizarProspecto(contactoId: string, cambios: Record<string, unknown>) {
+    const { error } = await this.sb
+      .from("prospectos")
+      .update({ ...cambios, actualizado_en: new Date().toISOString() })
+      .eq("contacto_id", contactoId);
+    if (error) throw error;
+  }
+
+  async crearDerivacion(contactoId: string, motivo: string) {
+    const { error } = await this.sb.from("derivaciones").insert({ contacto_id: contactoId, motivo });
+    if (error) throw error;
+  }
+
+  /** Lista para la bandeja: contacto, prospecto y estado. */
+  async listarConversaciones(limite = 100) {
+    const { data, error } = await this.sb
+      .from("contactos")
+      .select("id, canal, canal_id, nombre, prospectos(etapa, tratamiento_interes, actualizado_en), conversaciones_estado(bot_pausado_hasta, ultimo_mensaje_paciente)")
+      .order("creado_en", { ascending: false })
+      .limit(limite);
+    if (error) throw error;
+    return data ?? [];
+  }
+}

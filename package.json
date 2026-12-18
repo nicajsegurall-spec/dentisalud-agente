@@ -1,0 +1,23 @@
+{
+  "name": "dentisalud-agente",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agente de ventas de Dentisalud: Cloudflare Worker + Claude + Supabase",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241201.0",
+    "@types/node": "^22.5.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5",
+    "wrangler": "^3.90.0"
+  }
+}
