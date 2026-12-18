@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Env } from "./types/env";
-import { Db, type Etapa } from "./adapters/db";
+import { Db, ETAPAS_CERRADAS, type Etapa } from "./adapters/db";
 import { crearEnviador } from "./adapters/whatsapp";
 import { crearConectorTurnos } from "./adapters/turnos";
 import { verifyMetaSignature } from "./lib/signature";
@@ -8,6 +8,7 @@ import { extraerEntrantes, type Entrante, type WaPayload } from "./lib/whatsapp-
 import { autorizado, pedirLogin } from "./lib/auth";
 import { PANEL_HTML } from "./panel/html";
 import { responder } from "./agent";
+import { enviarSeguimientosVencidos, SECUENCIA_SEGUIMIENTO } from "./lib/seguimiento";
 
 const ETAPAS: Etapa[] = ["nuevo", "calificado", "turno_ofrecido", "turno_agendado", "atendido", "perdido"];
 
@@ -34,9 +35,14 @@ export default {
     return new Response("Not Found", { status: 404 });
   },
 
-  // Fase 4: seguimientos de ventas no concretadas (cron cada hora en wrangler.toml).
-  async scheduled(_event: ScheduledController, _env: Env, _ctx: ExecutionContext) {
-    // TODO(fase 4): buscar seguimientos pendientes vencidos y enviarlos con plantillas aprobadas por Meta.
+  // Seguimiento de ventas no concretadas: cron cada hora (wrangler.toml).
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (env.BOT_ENABLED === "false") return;
+    ctx.waitUntil(
+      enviarSeguimientosVencidos(new Db(env), crearEnviador(env)).then((n) =>
+        console.log(JSON.stringify({ evento: "seguimientos_enviados", cantidad: n })),
+      ),
+    );
   },
 };
 
@@ -86,6 +92,8 @@ async function procesarEntrantes(entrantes: Entrante[], env: Env) {
 
     if (!(await db.guardarMensaje(contacto.id, "paciente", e.texto, e.messageId))) continue; // aviso repetido
     await db.marcarMensajePaciente(contacto.id);
+    // Cada mensaje del paciente reinicia la secuencia de seguimiento desde cero.
+    await db.reprogramarSeguimientos(contacto.id, SECUENCIA_SEGUIMIENTO);
     if (env.BOT_ENABLED === "false" || (await db.botPausado(contacto.id))) continue;
     if (!env.ANTHROPIC_API_KEY) throw new Error("Falta ANTHROPIC_API_KEY");
 
@@ -127,6 +135,7 @@ async function apiPanel(request: Request, pathname: string, env: Env): Promise<R
     const { etapa } = (await request.json()) as { etapa?: Etapa };
     if (!etapa || !ETAPAS.includes(etapa)) return json({ ok: false }, 400);
     await db.actualizarProspecto(id, { etapa });
+    if (ETAPAS_CERRADAS.includes(etapa)) await db.cancelarSeguimientos(id);
     return json({ ok: true });
   }
   if (accion === "reanudar") {

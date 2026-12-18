@@ -24,7 +24,11 @@ Misma estructura que `brighten-whatsapp-bot`, con dos cambios: Supabase en lugar
 - `GET|POST /webhook/whatsapp`: verificación y avisos de Meta (campos `messages` y `smb_message_echoes`).
 - `GET /panel`: bandeja. Responder desde acá pausa el bot en ese chat.
 - `GET /api/conversaciones`, `GET /api/conversaciones/:id`, `POST /api/conversaciones/:id/{responder|etapa|reanudar}`.
-- Cron cada hora: seguimientos (fase 4, pendiente).
+- Cron cada hora: envía los seguimientos vencidos (`src/lib/seguimiento.ts`).
+
+## Seguimiento de ventas no concretadas
+
+Cada mensaje del paciente reinicia una secuencia de plantillas a las 24 horas, 3, 7 y 30 días. Se cancela sola si el prospecto pasa a `turno_agendado` o `atendido`, y no se envía si una persona está atendiendo el chat. Las cuatro plantillas (`dentisalud_seguimiento_1d`, `_3d`, `_7d`, `_30d`) hay que crearlas y aprobarlas en Meta, categoría marketing, idioma `es_AR`, con `{{1}}` = nombre.
 
 ## Local
 

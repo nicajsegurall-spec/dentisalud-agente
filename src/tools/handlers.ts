@@ -1,4 +1,4 @@
-import type { Db } from "../adapters/db";
+import { ETAPAS_CERRADAS, type Db, type Etapa } from "../adapters/db";
 import type { ConectorTurnos } from "../adapters/turnos";
 
 export interface Dependencias {
@@ -13,6 +13,7 @@ export async function ejecutarHerramienta(nombre: string, input: unknown, contac
     case "guardar_prospecto": {
       const cambios = Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== null));
       if (Object.keys(cambios).length) await deps.db.actualizarProspecto(contactoId, cambios);
+      if (ETAPAS_CERRADAS.includes(cambios.etapa as Etapa)) await deps.db.cancelarSeguimientos(contactoId);
       return "Guardado.";
     }
     case "consultar_disponibilidad": {
