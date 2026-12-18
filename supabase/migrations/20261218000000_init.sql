@@ -1,5 +1,5 @@
 -- Esquema inicial del agente de ventas de Dentisalud.
--- Todo se accede desde las Edge Functions con la service role: RLS activado y sin políticas públicas.
+-- Todo se accede desde el Worker de Cloudflare con la service role: RLS activado y sin políticas públicas.
 
 create table contactos (
   id uuid primary key default gen_random_uuid(),

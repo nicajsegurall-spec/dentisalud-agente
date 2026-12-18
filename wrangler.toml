@@ -10,13 +10,14 @@ APP_ENV = "dev"                 # en "dev" no se envían mensajes reales por Wha
 GRAPH_API_VERSION = "v23.0"
 PAUSA_BOT_HORAS = "12"          # horas que el bot se calla en un chat después de que responde una persona
 TURNOS_MODO = "enlace"          # enlace | api (cuando Benty confirme su API)
+SUPABASE_URL = "https://zpjskeqpmhdblerqrubz.supabase.co"  # no es secreto; la clave service_role sí
 
 # Fase 4: seguimientos de ventas no concretadas, cada hora.
 [triggers]
 crons = ["0 * * * *"]
 
 # Secretos (wrangler secret put ... o .dev.vars en local):
-# ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+# ANTHROPIC_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
 # WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, VERIFY_TOKEN, APP_SECRET,
 # BENTY_ENLACE_RESERVA, PANEL_USER, PANEL_PASSWORD
 
