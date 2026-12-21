@@ -109,6 +109,12 @@ export class Db {
     if (error) throw error;
   }
 
+  /** Alguien del equipo ya se ocupó: deja de aparecer como pendiente en el panel. */
+  async resolverDerivaciones(contactoId: string) {
+    const { error } = await this.sb.from("derivaciones").update({ resuelta: true }).eq("contacto_id", contactoId).eq("resuelta", false);
+    if (error) throw error;
+  }
+
   // ---- Seguimiento de ventas no concretadas ----
 
   /** Cancela los seguimientos pendientes del contacto (respondió, o ya agendó). */
@@ -162,14 +168,17 @@ export class Db {
     return data?.id ?? null;
   }
 
-  /** Lista para la bandeja: contacto, prospecto y estado. */
+  /** Lista para la bandeja: primero quienes esperan a una persona, por antiguos que sean, y después los más nuevos. */
   async listarConversaciones(limite = 100) {
-    const { data, error } = await this.sb
-      .from("contactos")
-      .select("id, canal, canal_id, nombre, prospectos(etapa, tratamiento_interes, actualizado_en), conversaciones_estado(bot_pausado_hasta, ultimo_mensaje_paciente)")
-      .order("creado_en", { ascending: false })
-      .limit(limite);
-    if (error) throw error;
-    return data ?? [];
+    const campos =
+      "id, canal, canal_id, nombre, prospectos(etapa, tratamiento_interes, actualizado_en), conversaciones_estado(bot_pausado_hasta, ultimo_mensaje_paciente)";
+    const [pendientes, recientes] = await Promise.all([
+      this.sb.from("contactos").select(`${campos}, derivaciones!inner(motivo, creado_en)`).eq("derivaciones.resuelta", false),
+      this.sb.from("contactos").select(campos).order("creado_en", { ascending: false }).limit(limite),
+    ]);
+    if (pendientes.error) throw pendientes.error;
+    if (recientes.error) throw recientes.error;
+    const ids = new Set(pendientes.data.map((c) => c.id));
+    return [...pendientes.data, ...recientes.data.filter((c) => !ids.has(c.id))];
   }
 }

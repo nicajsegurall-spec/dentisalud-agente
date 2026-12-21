@@ -23,13 +23,13 @@ Misma estructura que `brighten-whatsapp-bot`, con dos cambios: Supabase en lugar
 - `GET /health`
 - `POST /webhook/zernio`: avisos de Zernio (`message.received`, `message.sent`, `message.failed`).
 - `GET|POST /webhook/whatsapp`: solo si se conecta directo con Meta. Verificación y avisos (campos `messages` y `smb_message_echoes`).
-- `GET /panel`: bandeja. Responder desde acá pausa el bot en ese chat.
+- `GET /panel`: bandeja. Arriba, en rojo, quienes el agente derivó y nadie contestó todavía; se van al responderles desde acá o desde el celular. Responder pausa el bot en ese chat.
 - `GET /api/conversaciones`, `GET /api/conversaciones/:id`, `POST /api/conversaciones/:id/{responder|etapa|reanudar}`.
 - Cron cada hora: envía los seguimientos vencidos (`src/lib/seguimiento.ts`).
 
 ## Seguimiento de ventas no concretadas
 
-Cada mensaje del paciente reinicia una secuencia de plantillas a las 24 horas, 3, 7 y 30 días. Se cancela sola si el prospecto pasa a `turno_agendado` o `atendido`, y no se envía si una persona está atendiendo el chat. Las cuatro plantillas (`dentisalud_seguimiento_1d`, `_3d`, `_7d`, `_30d`) hay que crearlas y aprobarlas en Meta, categoría marketing, idioma `es_AR`, con `{{1}}` = nombre.
+Cada mensaje del paciente reinicia una secuencia de plantillas a las 24 horas, 3, 7 y 30 días. Se cancela sola si el prospecto pasa a `turno_agendado`, `atendido` o `perdido` (pidió la baja o no le interesa), si hubo una urgencia o una queja, si una persona está atendiendo el chat o si el número no está en `NUMEROS_HABILITADOS`. Las cuatro plantillas (`dentisalud_seguimiento_1d`, `_3d`, `_7d`, `_30d`) hay que crearlas y aprobarlas en Meta, categoría marketing, idioma `es_AR`, con `{{1}}` = nombre.
 
 ## Local
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/types/env";
 
 type Fila = { contacto: string; rol: string; texto: string; id?: string };
-const base = vi.hoisted(() => ({ mensajes: [] as Fila[], pausados: new Set<string>(), demoraIA: 0 }));
+const base = vi.hoisted(() => ({ mensajes: [] as Fila[], pausados: new Set<string>(), resueltos: [] as string[], demoraIA: 0 }));
 
 vi.mock("../src/adapters/db", () => ({
   ETAPAS_CERRADAS: ["turno_agendado", "atendido", "perdido"],
@@ -18,6 +18,7 @@ vi.mock("../src/adapters/db", () => ({
     historial = async (c: string) => base.mensajes.filter((m) => m.contacto === c);
     botPausado = async (c: string) => base.pausados.has(c);
     pausarBot = async (c: string) => void base.pausados.add(c);
+    resolverDerivaciones = async (c: string) => void base.resueltos.push(c);
     marcarMensajePaciente = async () => {};
     reprogramarSeguimientos = async () => {};
   },
@@ -65,7 +66,7 @@ const terminar = async () => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(base, { mensajes: [], pausados: new Set(), demoraIA: 0 });
+  Object.assign(base, { mensajes: [], pausados: new Set(), resueltos: [], demoraIA: 0 });
   enviados = [];
   pendientes = [];
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -110,6 +111,7 @@ describe("flujo completo con Zernio", () => {
     await llega("3", "gracias");
     await terminar();
     expect(enviados).toEqual([]);
+    expect(base.resueltos).toEqual(["5491100000000"]);
   });
 
   it("no contesta dos veces un aviso repetido ni se pausa con su propio mensaje", async () => {

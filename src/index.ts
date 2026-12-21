@@ -46,7 +46,7 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (env.BOT_ENABLED === "false") return;
     ctx.waitUntil(
-      enviarSeguimientosVencidos(new Db(env), crearEnviador(env)).then((n) =>
+      enviarSeguimientosVencidos(new Db(env), crearEnviador(env), env.NUMEROS_HABILITADOS).then((n) =>
         console.log(JSON.stringify({ evento: "seguimientos_enviados", cantidad: n })),
       ),
     );
@@ -113,7 +113,10 @@ async function procesarEntrantes(todos: Entrante[], env: Env) {
 
     if (e.tipo === "eco_equipo") {
       // Una persona respondió desde la app de WhatsApp Business: se guarda y el bot se calla en ese chat.
-      if (await db.guardarMensaje(contacto.id, "equipo", e.texto, e.messageId)) await db.pausarBot(contacto.id, pausaHoras);
+      if (await db.guardarMensaje(contacto.id, "equipo", e.texto, e.messageId)) {
+        await db.pausarBot(contacto.id, pausaHoras);
+        await db.resolverDerivaciones(contacto.id);
+      }
       continue;
     }
 
@@ -159,6 +162,7 @@ async function apiPanel(request: Request, pathname: string, env: Env): Promise<R
     const msgId = await crearEnviador(env).enviarTexto(contacto.canal_id, texto.trim());
     await db.guardarMensaje(id, "equipo", texto.trim(), msgId);
     await db.pausarBot(id, Number(env.PAUSA_BOT_HORAS || "12"));
+    await db.resolverDerivaciones(id);
     return json({ ok: true });
   }
   if (accion === "etapa") {
@@ -170,6 +174,7 @@ async function apiPanel(request: Request, pathname: string, env: Env): Promise<R
   }
   if (accion === "reanudar") {
     await db.reanudarBot(id);
+    await db.resolverDerivaciones(id);
     return json({ ok: true });
   }
   return new Response("Not Found", { status: 404 });

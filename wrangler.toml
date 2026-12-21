@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 BOT_ENABLED = "true"            # "false" apaga las respuestas automáticas (interruptor de emergencia)
-APP_ENV = "dev"                 # en "dev" no se envían mensajes reales por WhatsApp
+APP_ENV = "production"          # en "dev" no se envían mensajes reales por WhatsApp; a quién se le escribe lo limita NUMEROS_HABILITADOS
 PROVEEDOR_WHATSAPP = "zernio"   # zernio | meta
 GRAPH_API_VERSION = "v23.0"
 PAUSA_BOT_HORAS = "12"          # horas que el bot se calla en un chat después de que responde una persona
