@@ -13,6 +13,16 @@ PAUSA_BOT_HORAS = "12"          # horas que el bot se calla en un chat después 
 TURNOS_MODO = "enlace"          # enlace | api (cuando Benty confirme su API)
 SUPABASE_URL = "https://zpjskeqpmhdblerqrubz.supabase.co"  # no es secreto; la clave service_role sí
 
+# Vista previa que Cloudflare publica por cada pull request: bot apagado y sin acceso a la base real.
+[previews.vars]
+BOT_ENABLED = "false"
+APP_ENV = "dev"
+PROVEEDOR_WHATSAPP = "zernio"
+GRAPH_API_VERSION = "v23.0"
+PAUSA_BOT_HORAS = "12"
+TURNOS_MODO = "enlace"
+SUPABASE_URL = ""
+
 # Fase 4: seguimientos de ventas no concretadas, cada hora.
 [triggers]
 crons = ["0 * * * *"]
