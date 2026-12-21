@@ -6,7 +6,7 @@ export type Rol = "paciente" | "agente" | "equipo";
 export type Etapa = "nuevo" | "calificado" | "turno_ofrecido" | "turno_agendado" | "atendido" | "perdido";
 
 /** Etapas en las que ya no se hace seguimiento de venta. */
-export const ETAPAS_CERRADAS: Etapa[] = ["turno_agendado", "atendido"];
+export const ETAPAS_CERRADAS: Etapa[] = ["turno_agendado", "atendido", "perdido"];
 
 export interface Contacto {
   id: string;
@@ -118,7 +118,7 @@ export class Db {
     await this.sb.from("seguimientos").update({ estado: "cancelado" }).eq("prospecto_id", prospectoId).eq("estado", "pendiente");
   }
 
-  /** Reprograma la secuencia desde ahora. No hace nada si ya agendó o se atendió. */
+  /** Reprograma la secuencia desde ahora. No hace nada si ya agendó, se atendió o pidió que no le escriban. */
   async reprogramarSeguimientos(contactoId: string, secuencia: { plantilla: string; horas: number }[]) {
     await this.cancelarSeguimientos(contactoId);
     const { data } = await this.sb.from("prospectos").select("id, etapa").eq("contacto_id", contactoId).maybeSingle();
@@ -137,7 +137,7 @@ export class Db {
   async seguimientosVencidos(limite = 40) {
     const { data, error } = await this.sb
       .from("seguimientos")
-      .select("id, plantilla, prospectos!inner(etapa, contacto_id, contactos!inner(canal, canal_id, nombre))")
+      .select("id, plantilla, prospectos!inner(etapa, contacto_id, contactos!inner(canal, canal_id, nombre, derivaciones(motivo)))")
       .eq("estado", "pendiente")
       .lte("programado_para", new Date().toISOString())
       .order("programado_para")
@@ -146,7 +146,7 @@ export class Db {
     return (data ?? []) as unknown as {
       id: number;
       plantilla: string;
-      prospectos: { etapa: Etapa; contacto_id: string; contactos: { canal: Canal; canal_id: string; nombre: string | null } };
+      prospectos: { etapa: Etapa; contacto_id: string; contactos: { canal: Canal; canal_id: string; nombre: string | null; derivaciones: { motivo: string }[] } };
     }[];
   }
 
