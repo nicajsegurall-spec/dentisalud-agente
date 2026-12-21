@@ -28,20 +28,26 @@ const fila = (id: number, etapa: string, motivos: string[] = []) => ({
 describe("enviarSeguimientosVencidos", () => {
   it("envía a quien sigue sin agendar y cancela a quien ya agendó", async () => {
     const f = fakes([fila(1, "turno_ofrecido"), fila(2, "turno_agendado")]);
-    expect(await enviarSeguimientosVencidos(f.db, f.wa)).toBe(1);
+    expect(await enviarSeguimientosVencidos(f.db, f.wa, "todos")).toBe(1);
     expect(f.plantillas).toEqual(["dentisalud_seguimiento_1d"]);
     expect(f.marcas).toEqual([[1, "enviado"], [2, "cancelado"]]);
   });
 
   it("no escribe a quien pidió la baja, ni tras una urgencia o una queja, pero sí tras otra derivación", async () => {
     const f = fakes([fila(1, "perdido"), fila(2, "nuevo", ["urgencia: sangra"]), fila(3, "nuevo", ["queja: cobro"]), fila(4, "calificado", ["otro: precio"])]);
-    expect(await enviarSeguimientosVencidos(f.db, f.wa)).toBe(1);
+    expect(await enviarSeguimientosVencidos(f.db, f.wa, "todos")).toBe(1);
     expect(f.marcas).toEqual([[1, "cancelado"], [2, "cancelado"], [3, "cancelado"], [4, "enviado"]]);
+  });
+
+  it("no escribe a un número que no está habilitado", async () => {
+    const f = fakes([fila(5, "calificado")]);
+    expect(await enviarSeguimientosVencidos(f.db, f.wa, "5491150000000")).toBe(0);
+    expect(f.marcas).toEqual([[5, "cancelado"]]);
   });
 
   it("no escribe si una persona está atendiendo el chat", async () => {
     const f = fakes([fila(3, "calificado")], true);
-    expect(await enviarSeguimientosVencidos(f.db, f.wa)).toBe(0);
+    expect(await enviarSeguimientosVencidos(f.db, f.wa, "todos")).toBe(0);
     expect(f.marcas).toEqual([[3, "cancelado"]]);
   });
 });

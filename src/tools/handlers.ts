@@ -14,7 +14,8 @@ export async function ejecutarHerramienta(nombre: string, input: unknown, contac
       const cambios = Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== null));
       if (Object.keys(cambios).length) await deps.db.actualizarProspecto(contactoId, cambios);
       if (ETAPAS_CERRADAS.includes(cambios.etapa as Etapa)) await deps.db.cancelarSeguimientos(contactoId);
-      return "Guardado.";
+      // Lo que el modelo escribe antes de usar una herramienta no se envía: sin este recordatorio cree que ya contestó.
+      return "Guardado. El paciente todavía no recibió ningún mensaje: contestale ahora, empezando por lo que preguntó.";
     }
     case "consultar_disponibilidad": {
       const r = await deps.turnos.consultarDisponibilidad(
