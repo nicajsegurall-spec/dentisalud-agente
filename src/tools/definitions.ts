@@ -11,9 +11,9 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
       additionalProperties: false,
       properties: {
         tratamiento_interes: { type: ["string", "null"] },
-        urgencia: { type: ["string", "null"], enum: ["baja", "media", "alta", null] },
+        urgencia: { anyOf: [{ type: "string", enum: ["baja", "media", "alta"] }, { type: "null" }] },
         obra_social: { type: ["string", "null"] },
-        etapa: { type: ["string", "null"], enum: ["nuevo", "calificado", "turno_ofrecido", "turno_agendado", "perdido", null] },
+        etapa: { anyOf: [{ type: "string", enum: ["nuevo", "calificado", "turno_ofrecido", "turno_agendado", "perdido"] }, { type: "null" }] },
         motivo_no_compra: { type: ["string", "null"] },
         notas: { type: ["string", "null"] },
       },
