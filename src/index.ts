@@ -3,8 +3,10 @@ import type { Env } from "./types/env";
 import { Db, ETAPAS_CERRADAS, type Etapa } from "./adapters/db";
 import { crearEnviador } from "./adapters/whatsapp";
 import { crearConectorTurnos } from "./adapters/turnos";
-import { verifyMetaSignature } from "./lib/signature";
+import { verificarFirmaZernio, verifyMetaSignature } from "./lib/signature";
 import { extraerEntrantes, type Entrante, type WaPayload } from "./lib/whatsapp-webhook";
+import { extraerEntrantesZernio, type ZernioEvento } from "./lib/zernio-webhook";
+import { numeroHabilitado } from "./lib/habilitados";
 import { autorizado, pedirLogin } from "./lib/auth";
 import { PANEL_HTML } from "./panel/html";
 import { responder } from "./agent";
@@ -23,6 +25,8 @@ export default {
       if (request.method === "GET") return verificarWebhook(url, env);
       if (request.method === "POST") return recibirWhatsApp(request, env, ctx);
     }
+
+    if (pathname === "/webhook/zernio" && request.method === "POST") return recibirZernio(request, env, ctx);
 
     // TODO(fase 2): /webhook/instagram con el mismo agente.
 
@@ -56,9 +60,8 @@ function verificarWebhook(url: URL, env: Env): Response {
 
 async function recibirWhatsApp(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const cuerpo = await request.text();
-  if (env.APP_ENV === "production" || env.APP_SECRET) {
-    const ok = await verifyMetaSignature(cuerpo, request.headers.get("X-Hub-Signature-256"), env.APP_SECRET ?? "");
-    if (!ok) return new Response("Firma inválida", { status: 401 });
+  if (!env.APP_SECRET || !(await verifyMetaSignature(cuerpo, request.headers.get("X-Hub-Signature-256"), env.APP_SECRET))) {
+    return new Response("Firma inválida", { status: 401 });
   }
   let payload: WaPayload;
   try {
@@ -67,16 +70,37 @@ async function recibirWhatsApp(request: Request, env: Env, ctx: ExecutionContext
     return new Response("JSON inválido", { status: 400 });
   }
 
-  // Meta espera un 200 rápido; el trabajo sigue en segundo plano (hasta 30 s en el plan gratis).
+  return procesarEnSegundoPlano(extraerEntrantes(payload), env, ctx);
+}
+
+async function recibirZernio(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const cuerpo = await request.text();
+  if (!(await verificarFirmaZernio(cuerpo, request.headers, env.ZERNIO_WEBHOOK_SECRET ?? ""))) {
+    return new Response("Firma inválida", { status: 401 });
+  }
+  let evento: ZernioEvento;
+  try {
+    evento = JSON.parse(cuerpo);
+  } catch {
+    return new Response("JSON inválido", { status: 400 });
+  }
+  if (evento.type === "message.failed") {
+    console.error(JSON.stringify({ evento: "mensaje_no_entregado", id: evento.data?.object?.id, error: evento.data?.object?.deliveryError }));
+  }
+  return procesarEnSegundoPlano(extraerEntrantesZernio(evento, env.ZERNIO_ACCOUNT_ID ?? ""), env, ctx);
+}
+
+/** Meta y Zernio esperan un 200 rápido; el trabajo sigue en segundo plano (hasta 30 s en el plan gratis). */
+function procesarEnSegundoPlano(entrantes: Entrante[], env: Env, ctx: ExecutionContext): Response {
   ctx.waitUntil(
-    procesarEntrantes(extraerEntrantes(payload), env).catch((e) =>
-      console.error(JSON.stringify({ evento: "error_webhook", error: String(e) })),
-    ),
+    procesarEntrantes(entrantes, env).catch((e) => console.error(JSON.stringify({ evento: "error_webhook", error: String(e) }))),
   );
   return json({ ok: true });
 }
 
-async function procesarEntrantes(entrantes: Entrante[], env: Env) {
+async function procesarEntrantes(todos: Entrante[], env: Env) {
+  const entrantes = todos.filter((e) => numeroHabilitado(e.telefono, env.NUMEROS_HABILITADOS));
+  if (entrantes.length < todos.length) console.log(JSON.stringify({ evento: "numero_no_habilitado" }));
   if (!entrantes.length) return;
   const db = new Db(env);
   const pausaHoras = Number(env.PAUSA_BOT_HORAS || "12");

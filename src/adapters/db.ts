@@ -32,7 +32,7 @@ export class Db {
     }
     const { data, error } = await this.sb
       .from("contactos")
-      .insert({ canal, canal_id: canalId, nombre, telefono: canal === "whatsapp" ? canalId : null })
+      .insert({ canal, canal_id: canalId, nombre, telefono: canal === "whatsapp" && /^\d+$/.test(canalId) ? canalId : null })
       .select()
       .single();
     if (error) throw error;
