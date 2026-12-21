@@ -19,10 +19,10 @@ function fakes(vencidos: unknown[], pausado = false) {
   return { db, wa, marcas, plantillas };
 }
 
-const fila = (id: number, etapa: string) => ({
+const fila = (id: number, etapa: string, motivos: string[] = []) => ({
   id,
   plantilla: "dentisalud_seguimiento_1d",
-  prospectos: { etapa, contacto_id: "c1", contactos: { canal: "whatsapp", canal_id: "549110", nombre: "Ana" } },
+  prospectos: { etapa, contacto_id: "c1", contactos: { canal: "whatsapp", canal_id: "549110", nombre: "Ana", derivaciones: motivos.map((motivo) => ({ motivo })) } },
 });
 
 describe("enviarSeguimientosVencidos", () => {
@@ -31,6 +31,12 @@ describe("enviarSeguimientosVencidos", () => {
     expect(await enviarSeguimientosVencidos(f.db, f.wa)).toBe(1);
     expect(f.plantillas).toEqual(["dentisalud_seguimiento_1d"]);
     expect(f.marcas).toEqual([[1, "enviado"], [2, "cancelado"]]);
+  });
+
+  it("no escribe a quien pidió la baja, ni tras una urgencia o una queja, pero sí tras otra derivación", async () => {
+    const f = fakes([fila(1, "perdido"), fila(2, "nuevo", ["urgencia: sangra"]), fila(3, "nuevo", ["queja: cobro"]), fila(4, "calificado", ["otro: precio"])]);
+    expect(await enviarSeguimientosVencidos(f.db, f.wa)).toBe(1);
+    expect(f.marcas).toEqual([[1, "cancelado"], [2, "cancelado"], [3, "cancelado"], [4, "enviado"]]);
   });
 
   it("no escribe si una persona está atendiendo el chat", async () => {

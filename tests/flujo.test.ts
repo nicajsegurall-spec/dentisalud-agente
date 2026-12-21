@@ -6,7 +6,7 @@ type Fila = { contacto: string; rol: string; texto: string; id?: string };
 const base = vi.hoisted(() => ({ mensajes: [] as Fila[], pausados: new Set<string>(), demoraIA: 0 }));
 
 vi.mock("../src/adapters/db", () => ({
-  ETAPAS_CERRADAS: ["turno_agendado", "atendido"],
+  ETAPAS_CERRADAS: ["turno_agendado", "atendido", "perdido"],
   Db: class {
     obtenerContacto = async (_canal: string, id: string) => ({ id });
     guardarMensaje = async (contacto: string, rol: string, texto: string, id?: string) => {

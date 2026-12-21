@@ -21,7 +21,7 @@ class ConectorEnlaceBenty implements ConectorTurnos {
       enlace: this.enlace,
       nota: this.enlace
         ? "No hay acceso directo a la agenda. Compartí el enlace para que el paciente elija horario."
-        : "No hay enlace configurado. Pedí sus franjas preferidas y derivá al equipo.",
+        : "No hay enlace configurado. No prometas buscar horarios: pedí sus franjas preferidas y, cuando las diga, usá derivar_a_persona.",
     };
   }
 }

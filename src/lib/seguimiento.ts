@@ -19,7 +19,9 @@ export async function enviarSeguimientosVencidos(db: Db, whatsapp: EnviadorWhats
   let enviados = 0;
   for (const s of await db.seguimientosVencidos()) {
     const { etapa, contacto_id, contactos } = s.prospectos;
-    if (ETAPAS_CERRADAS.includes(etapa) || contactos.canal !== "whatsapp" || (await db.botPausado(contacto_id))) {
+    // A quien se derivó por una urgencia o una queja lo sigue una persona, no una plantilla de venta.
+    const loSigueElEquipo = contactos.derivaciones.some((d) => /^(urgencia|queja):/.test(d.motivo));
+    if (ETAPAS_CERRADAS.includes(etapa) || contactos.canal !== "whatsapp" || loSigueElEquipo || (await db.botPausado(contacto_id))) {
       await db.marcarSeguimiento(s.id, "cancelado");
       continue;
     }
