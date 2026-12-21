@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { extraerEntrantes } from "../src/lib/whatsapp-webhook";
 import { verifyMetaSignature } from "../src/lib/signature";
 import { aMensajes } from "../src/agent";
+import { TOOLS } from "../src/tools/definitions";
 
 describe("extraerEntrantes", () => {
   it("lee mensajes de pacientes y ecos del equipo", () => {
@@ -36,5 +37,16 @@ describe("aMensajes", () => {
       { role: "user", content: "Quiero un turno\npara limpieza" },
       { role: "assistant", content: "[Respondió una persona del equipo] Te paso el enlace" },
     ]);
+  });
+});
+
+describe("TOOLS", () => {
+  it("no combina enum con una lista de tipos, que la API de Claude rechaza", () => {
+    const revisar = (n: unknown): void => {
+      if (!n || typeof n !== "object") return;
+      if ("enum" in n && "type" in n) expect(Array.isArray(n.type)).toBe(false);
+      Object.values(n).forEach(revisar);
+    };
+    revisar(TOOLS);
   });
 });

@@ -6,7 +6,7 @@ export interface EnviadorWhatsApp {
   enviarPlantilla(para: string, nombre: string, parametros: string[]): Promise<string | undefined>;
 }
 
-/** Envía texto libre. Solo vale dentro de las 24 horas desde el último mensaje del paciente. */
+/** Directo con Meta, sin intermediario. Texto libre: solo vale dentro de las 24 horas desde el último mensaje del paciente. */
 class GraphWhatsApp implements EnviadorWhatsApp {
   constructor(private env: Env) {}
   async enviarTexto(para: string, texto: string) {
@@ -45,6 +45,41 @@ class GraphWhatsApp implements EnviadorWhatsApp {
   }
 }
 
+/** Zernio, API v2: https://docs.zernio.com/v2/conversations/send-message */
+class ZernioWhatsApp implements EnviadorWhatsApp {
+  constructor(private env: Env) {}
+  enviarTexto(para: string, texto: string) {
+    return this.enviar(para, { message: texto });
+  }
+
+  enviarPlantilla(para: string, nombre: string, parametros: string[]) {
+    return this.enviar(para, {
+      template: {
+        name: nombre,
+        language: "es_AR",
+        components: parametros.length ? [{ type: "body", parameters: parametros.map((text) => ({ type: "text", text })) }] : [],
+      },
+    });
+  }
+
+  private async enviar(para: string, contenido: Record<string, unknown>) {
+    if (!this.env.ZERNIO_API_KEY || !this.env.ZERNIO_ACCOUNT_ID) throw new Error("Faltan ZERNIO_API_KEY o ZERNIO_ACCOUNT_ID");
+    // Sin teléfono, `para` es el id de la conversación (ver zernio-webhook.ts).
+    const destino = /^\d{7,15}$/.test(para) ? { to: `+${para}` } : { conversationId: para };
+    const res = await fetch("https://api.zernio.com/v2/messages", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.env.ZERNIO_API_KEY}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({ accountId: this.env.ZERNIO_ACCOUNT_ID, ...destino, ...contenido }),
+    });
+    if (!res.ok) throw new Error(`Zernio respondió ${res.status}: ${await res.text()}`);
+    return ((await res.json()) as { messageId?: string }).messageId;
+  }
+}
+
 /** En desarrollo no se manda nada: se escribe en el log. */
 class WhatsAppDePrueba implements EnviadorWhatsApp {
   async enviarTexto(para: string, texto: string) {
@@ -58,5 +93,14 @@ class WhatsAppDePrueba implements EnviadorWhatsApp {
 }
 
 export function crearEnviador(env: Env): EnviadorWhatsApp {
-  return env.APP_ENV === "production" ? new GraphWhatsApp(env) : new WhatsAppDePrueba();
+  if (env.APP_ENV !== "production") return new WhatsAppDePrueba();
+  // Para sumar otro proveedor (Kapso): una clase acá y su webhook en index.ts. El resto del agente no cambia.
+  switch (env.PROVEEDOR_WHATSAPP) {
+    case "zernio":
+      return new ZernioWhatsApp(env);
+    case "meta":
+      return new GraphWhatsApp(env);
+    default:
+      throw new Error(`PROVEEDOR_WHATSAPP desconocido: ${env.PROVEEDOR_WHATSAPP}`);
+  }
 }

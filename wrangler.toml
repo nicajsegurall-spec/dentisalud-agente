@@ -7,10 +7,21 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 BOT_ENABLED = "true"            # "false" apaga las respuestas automáticas (interruptor de emergencia)
 APP_ENV = "dev"                 # en "dev" no se envían mensajes reales por WhatsApp
+PROVEEDOR_WHATSAPP = "zernio"   # zernio | meta
 GRAPH_API_VERSION = "v23.0"
 PAUSA_BOT_HORAS = "12"          # horas que el bot se calla en un chat después de que responde una persona
 TURNOS_MODO = "enlace"          # enlace | api (cuando Benty confirme su API)
 SUPABASE_URL = "https://zpjskeqpmhdblerqrubz.supabase.co"  # no es secreto; la clave service_role sí
+
+# Vista previa que Cloudflare publica por cada pull request: bot apagado y sin acceso a la base real.
+[previews.vars]
+BOT_ENABLED = "false"
+APP_ENV = "dev"
+PROVEEDOR_WHATSAPP = "zernio"
+GRAPH_API_VERSION = "v23.0"
+PAUSA_BOT_HORAS = "12"
+TURNOS_MODO = "enlace"
+SUPABASE_URL = ""
 
 # Fase 4: seguimientos de ventas no concretadas, cada hora.
 [triggers]
@@ -18,7 +29,9 @@ crons = ["0 * * * *"]
 
 # Secretos (wrangler secret put ... o .dev.vars en local):
 # ANTHROPIC_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
-# WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, VERIFY_TOKEN, APP_SECRET,
+# NUMEROS_HABILITADOS ("todos" o números separados por coma; vacío = no responde a nadie),
+# ZERNIO_API_KEY, ZERNIO_ACCOUNT_ID, ZERNIO_WEBHOOK_SECRET,
+# solo con PROVEEDOR_WHATSAPP = "meta": WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, VERIFY_TOKEN, APP_SECRET,
 # BENTY_ENLACE_RESERVA, PANEL_USER, PANEL_PASSWORD
 
 [[rules]]
