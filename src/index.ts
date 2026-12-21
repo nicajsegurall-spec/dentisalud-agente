@@ -14,6 +14,9 @@ import { enviarSeguimientosVencidos, SECUENCIA_SEGUIMIENTO } from "./lib/seguimi
 
 const ETAPAS: Etapa[] = ["nuevo", "calificado", "turno_ofrecido", "turno_agendado", "atendido", "perdido"];
 
+/** La gente escribe en varios mensajes cortos: se espera a que termine para contestar una sola vez. */
+const ESPERA_MS = 5_000;
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -118,7 +121,9 @@ async function procesarEntrantes(todos: Entrante[], env: Env) {
     await db.marcarMensajePaciente(contacto.id);
     // Cada mensaje del paciente reinicia la secuencia de seguimiento desde cero.
     await db.reprogramarSeguimientos(contacto.id, SECUENCIA_SEGUIMIENTO);
-    if (env.BOT_ENABLED === "false" || (await db.botPausado(contacto.id))) continue;
+    if (env.BOT_ENABLED === "false") continue;
+    await new Promise((ok) => setTimeout(ok, ESPERA_MS));
+    if (!(await db.esUltimoMensaje(contacto.id, e.messageId)) || (await db.botPausado(contacto.id))) continue;
     if (!env.ANTHROPIC_API_KEY) throw new Error("Falta ANTHROPIC_API_KEY");
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
@@ -127,7 +132,8 @@ async function procesarEntrantes(todos: Entrante[], env: Env) {
       turnos: crearConectorTurnos(env),
       pausaBotHoras: pausaHoras,
     });
-    if (!r) continue;
+    // Si mientras tanto escribió el paciente o contestó el equipo, esta respuesta ya no va.
+    if (!r || !(await db.esUltimoMensaje(contacto.id, e.messageId))) continue;
     const id = await crearEnviador(env).enviarTexto(e.telefono, r.texto);
     await db.guardarMensaje(contacto.id, "agente", r.texto, id);
     console.log(JSON.stringify({ evento: "respuesta", nivel: r.nivel, modelo: r.modelo }));

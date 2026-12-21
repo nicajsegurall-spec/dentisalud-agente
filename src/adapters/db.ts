@@ -65,6 +65,19 @@ export class Db {
     return ((data ?? []) as { rol: Rol; texto: string; creado_en: string }[]).reverse();
   }
 
+  /** false si después de ese mensaje escribió alguien más: el paciente o una persona del equipo. */
+  async esUltimoMensaje(contactoId: string, metaMessageId: string): Promise<boolean> {
+    const { data, error } = await this.sb
+      .from("mensajes")
+      .select("meta_message_id")
+      .eq("contacto_id", contactoId)
+      .order("id", { ascending: false })
+      .limit(1)
+      .single();
+    if (error) throw error;
+    return data.meta_message_id === metaMessageId;
+  }
+
   async botPausado(contactoId: string): Promise<boolean> {
     const { data } = await this.sb.from("conversaciones_estado").select("bot_pausado_hasta").eq("contacto_id", contactoId).maybeSingle();
     return !!data?.bot_pausado_hasta && new Date(data.bot_pausado_hasta) > new Date();
