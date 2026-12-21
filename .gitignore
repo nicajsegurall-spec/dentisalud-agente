@@ -31,3 +31,6 @@ npm-debug.log*
 
 # Zip artifacts (keep repo clean; zip is generated separately)
 # brighten-whatsapp-bot.zip
+
+# salida de la skill graphify
+graphify-out/
