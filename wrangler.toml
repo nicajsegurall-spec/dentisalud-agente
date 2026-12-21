@@ -25,3 +25,7 @@ crons = ["0 * * * *"]
 globs = ["**/*.md"]
 type = "Text"
 fallthrough = true
+
+# Logs en el dashboard (Observability), gratis hasta 200k eventos/día.
+[observability]
+enabled = true
